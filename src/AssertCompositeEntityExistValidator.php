@@ -50,14 +50,16 @@ final class AssertCompositeEntityExistValidator extends ConstraintValidator
         if (null === $data) {
             $this->context->buildViolation($constraint->message)
                           ->atPath($constraint->errorPath ?? $constraint->fields[0])
-                          ->setParameter('%entity%', $constraint->entity)
-                          ->setParameter('%fields%', implode(', ', $constraint->fields))
-                          ->setParameter('%values%', implode(', ', array_map(
-                              static fn (mixed $criterionValue): string => is_scalar($criterionValue) || $criterionValue instanceof Stringable
-                                  ? (string) $criterionValue
-                                  : get_debug_type($criterionValue),
-                              $criteria,
-                          )))
+                          ->setParameters([
+                              '%entity%' => $constraint->entity,
+                              '%fields%' => implode(', ', $constraint->fields),
+                              '%values%' => implode(', ', array_map(
+                                  static fn (mixed $criterionValue): string => is_scalar($criterionValue) || $criterionValue instanceof Stringable
+                                      ? (string) $criterionValue
+                                      : get_debug_type($criterionValue),
+                                  $criteria,
+                              )),
+                          ])
                           ->setCode(AssertCompositeEntityExist::NOT_EXIST)
                           ->addViolation();
         }

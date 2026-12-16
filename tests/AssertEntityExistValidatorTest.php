@@ -25,17 +25,12 @@ class AssertEntityExistValidatorTest extends TestCase
 
     private MockObject $context;
 
-    private MockObject $repository;
-
     private AssertEntityExistValidator $assertEntityExistValidator;
 
     protected function setUp(): void
     {
         $this->entityManager = $this->getMockBuilder(EntityManagerInterface::class)->getMock();
         $this->context       = $this->getMockBuilder(ExecutionContextInterface::class)->getMock();
-        $this->repository    = $this->getMockBuilder(EntityRepository::class)
-                                    ->disableOriginalConstructor()
-                                    ->getMock();
 
         $this->assertEntityExistValidator = new AssertEntityExistValidator($this->entityManager);
         $this->assertEntityExistValidator->initialize($this->context);
@@ -43,6 +38,10 @@ class AssertEntityExistValidatorTest extends TestCase
 
     public function testValidateWithWrongConstraint(): void
     {
+        // assert
+        $this->context->expects(self::never())->method('buildViolation');
+        $this->entityManager->expects(self::never())->method('getRepository');
+
         // act + assert
         fact(fn () => $this->assertEntityExistValidator->validate('foo', new NotNull))
             ->throws(UnexpectedTypeException::class);
@@ -51,13 +50,14 @@ class AssertEntityExistValidatorTest extends TestCase
     public function testValidateValidEntity(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $user = new class () {};
         $assertEntityExist = new AssertEntityExist(entity: 'App\Entity\User');
 
         // assert
         $this->context->expects(self::never())->method('buildViolation');
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->with(['id' => 'foo'])
@@ -67,7 +67,7 @@ class AssertEntityExistValidatorTest extends TestCase
             ->expects(self::once())
             ->method('getRepository')
             ->with('App\Entity\User')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertEntityExistValidator->validate('foo', $assertEntityExist);
@@ -77,13 +77,14 @@ class AssertEntityExistValidatorTest extends TestCase
     public function testValidateSkipsIfValueEmptyOrNull(?string $value): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $user = new class () {};
         $assertEntityExist = new AssertEntityExist(entity: 'App\Entity\User');
 
         // assert
         $this->context->expects(self::never())->method('buildViolation');
 
-        $this->repository
+        $repository
             ->expects($this->exactly(0))
             ->method('findOneBy')
             ->with(['id' => $value])
@@ -93,7 +94,7 @@ class AssertEntityExistValidatorTest extends TestCase
             ->expects($this->exactly(0))
             ->method('getRepository')
             ->with('App\Entity\User')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertEntityExistValidator->validate($value, $assertEntityExist);
@@ -102,13 +103,14 @@ class AssertEntityExistValidatorTest extends TestCase
     public function testValidateValidEntityWithCustomProperty(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $user = new class () {};
         $assertEntityExist = new AssertEntityExist(entity: 'App\Entity\User', property: 'uuid');
 
         // assert
         $this->context->expects(self::never())->method('buildViolation');
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->with(['uuid' => 'foo'])
@@ -118,7 +120,7 @@ class AssertEntityExistValidatorTest extends TestCase
             ->expects(self::once())
             ->method('getRepository')
             ->with('App\Entity\User')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertEntityExistValidator->validate('foo', $assertEntityExist);
@@ -127,15 +129,24 @@ class AssertEntityExistValidatorTest extends TestCase
     public function testValidateInvalidEntity(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $assertEntityExist = new AssertEntityExist(entity: 'App\Entity\User');
 
         // assert
         $violationBuilder = $this->getMockBuilder(ConstraintViolationBuilderInterface::class)->getMock();
-        $violationBuilder->method('setParameter')->willReturnSelf();
+        $violationBuilder
+            ->expects(self::once())
+            ->method('setParameters')
+            ->with([
+                '%entity%' => 'App\\Entity\\User',
+                '%property%' => 'id',
+                '%value%' => 'foo',
+            ])
+            ->willReturnSelf();
 
         $this->context->expects(self::once())->method('buildViolation')->willReturn($violationBuilder);
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->willReturn(null);
@@ -143,7 +154,7 @@ class AssertEntityExistValidatorTest extends TestCase
         $this->entityManager
             ->expects(self::once())
             ->method('getRepository')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertEntityExistValidator->validate('foo', $assertEntityExist);

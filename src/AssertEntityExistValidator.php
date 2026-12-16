@@ -35,9 +35,11 @@ final class AssertEntityExistValidator extends ConstraintValidator
 
         if (null === $data) {
             $this->context->buildViolation($constraint->message)
-                          ->setParameter('%entity%', $constraint->entity)
-                          ->setParameter('%property%', $constraint->property)
-                          ->setParameter('%value%', (string)$value)
+                          ->setParameters([
+                              '%entity%' => $constraint->entity,
+                              '%property%' => $constraint->property,
+                              '%value%' => (string)$value,
+                          ])
                           ->setCode(AssertEntityExist::NOT_EXIST)
                           ->addViolation();
         }

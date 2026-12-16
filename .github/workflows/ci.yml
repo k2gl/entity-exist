@@ -41,7 +41,13 @@ jobs:
             "symfony/var-dumper:${{ matrix.symfony }}"
 
       - name: Install Composer dependencies
-        run: composer update --no-progress --prefer-dist
+        env:
+          FLUENT_ASSERTIONS_VERSION: ${{ (matrix.php == '8.4' || matrix.php == '8.5') && '^13' || '^12' }}
+        run: composer update --with "k2gl/phpunit-fluent-assertions:$FLUENT_ASSERTIONS_VERSION" --no-progress --prefer-dist
+
+      - name: Audit dependencies
+        # Doctrine ORM 2 still requires doctrine/cache and doctrine/common.
+        run: composer audit --locked --abandoned=${{ matrix.orm == '^2.13' && 'report' || 'fail' }}
 
       - name: PHPUnit
         run: vendor/bin/phpunit
@@ -58,7 +64,7 @@ jobs:
         with:
           php-version: '8.4'
           coverage: none
-          tools: composer:v2
+          tools: composer:v2, pint:1.33.0
 
       - name: Install Composer dependencies
         run: composer update --no-progress --prefer-dist
@@ -67,7 +73,7 @@ jobs:
         run: vendor/bin/phpstan analyse
 
       - name: Pint (dry-run)
-        run: vendor/bin/pint --test
+        run: composer cs
 
       - name: No native assertions in tests
         run: |
