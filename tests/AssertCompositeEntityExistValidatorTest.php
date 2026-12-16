@@ -26,17 +26,12 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
 
     private MockObject $context;
 
-    private MockObject $repository;
-
     private AssertCompositeEntityExistValidator $assertCompositeEntityExistValidator;
 
     protected function setUp(): void
     {
         $this->entityManager = $this->getMockBuilder(EntityManagerInterface::class)->getMock();
         $this->context       = $this->getMockBuilder(ExecutionContextInterface::class)->getMock();
-        $this->repository    = $this->getMockBuilder(EntityRepository::class)
-                                    ->disableOriginalConstructor()
-                                    ->getMock();
 
         $this->assertCompositeEntityExistValidator = new AssertCompositeEntityExistValidator($this->entityManager);
         $this->assertCompositeEntityExistValidator->initialize($this->context);
@@ -44,6 +39,10 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
 
     public function testValidateWithWrongConstraint(): void
     {
+        // assert
+        $this->context->expects(self::never())->method('buildViolation');
+        $this->entityManager->expects(self::never())->method('getRepository');
+
         // act + assert
         fact(fn () => $this->assertCompositeEntityExistValidator->validate(new class () {}, new NotNull))
             ->throws(UnexpectedTypeException::class);
@@ -51,6 +50,10 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
 
     public function testValidateWithNonObjectValue(): void
     {
+        // assert
+        $this->context->expects(self::never())->method('buildViolation');
+        $this->entityManager->expects(self::never())->method('getRepository');
+
         // act + assert
         fact(fn () => $this->assertCompositeEntityExistValidator->validate(
             'foo',
@@ -89,6 +92,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
     public function testValidateValidCombination(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $item       = new class () {};
         $order      = new MoveStockOrder(warehouseId: 'w-1', companyId: 'c-1');
         $constraint = new AssertCompositeEntityExist(entity: 'App\Entity\WarehouseItem', fields: ['warehouseId', 'companyId']);
@@ -96,7 +100,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
         // assert
         $this->context->expects(self::never())->method('buildViolation');
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->with(['warehouseId' => 'w-1', 'companyId' => 'c-1'])
@@ -106,7 +110,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
             ->expects(self::once())
             ->method('getRepository')
             ->with('App\Entity\WarehouseItem')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertCompositeEntityExistValidator->validate($order, $constraint);
@@ -115,17 +119,26 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
     public function testValidateInvalidCombinationBuildsViolationAtFirstFieldByDefault(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $order      = new MoveStockOrder(warehouseId: 'w-1', companyId: 'c-1');
         $constraint = new AssertCompositeEntityExist(entity: 'App\Entity\WarehouseItem', fields: ['warehouseId', 'companyId']);
 
         // assert
         $violationBuilder = $this->getMockBuilder(ConstraintViolationBuilderInterface::class)->getMock();
-        $violationBuilder->method('setParameter')->willReturnSelf();
+        $violationBuilder
+            ->expects(self::once())
+            ->method('setParameters')
+            ->with([
+                '%entity%' => 'App\\Entity\\WarehouseItem',
+                '%fields%' => 'warehouseId, companyId',
+                '%values%' => 'w-1, c-1',
+            ])
+            ->willReturnSelf();
         $violationBuilder->expects(self::once())->method('atPath')->with('warehouseId')->willReturnSelf();
 
         $this->context->expects(self::once())->method('buildViolation')->willReturn($violationBuilder);
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->willReturn(null);
@@ -133,7 +146,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
         $this->entityManager
             ->expects(self::once())
             ->method('getRepository')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertCompositeEntityExistValidator->validate($order, $constraint);
@@ -142,6 +155,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
     public function testValidateInvalidCombinationUsesCustomErrorPath(): void
     {
         // arrange
+        $repository = $this->createMock(EntityRepository::class);
         $order      = new MoveStockOrder(warehouseId: 'w-1', companyId: 'c-1');
         $constraint = new AssertCompositeEntityExist(
             entity: 'App\Entity\WarehouseItem',
@@ -151,12 +165,20 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
 
         // assert
         $violationBuilder = $this->getMockBuilder(ConstraintViolationBuilderInterface::class)->getMock();
-        $violationBuilder->method('setParameter')->willReturnSelf();
+        $violationBuilder
+            ->expects(self::once())
+            ->method('setParameters')
+            ->with([
+                '%entity%' => 'App\\Entity\\WarehouseItem',
+                '%fields%' => 'warehouseId, companyId',
+                '%values%' => 'w-1, c-1',
+            ])
+            ->willReturnSelf();
         $violationBuilder->expects(self::once())->method('atPath')->with('companyId')->willReturnSelf();
 
         $this->context->expects(self::once())->method('buildViolation')->willReturn($violationBuilder);
 
-        $this->repository
+        $repository
             ->expects(self::once())
             ->method('findOneBy')
             ->willReturn(null);
@@ -164,7 +186,7 @@ class AssertCompositeEntityExistValidatorTest extends TestCase
         $this->entityManager
             ->expects(self::once())
             ->method('getRepository')
-            ->willReturn($this->repository);
+            ->willReturn($repository);
 
         // act
         $this->assertCompositeEntityExistValidator->validate($order, $constraint);

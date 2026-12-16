@@ -12,14 +12,12 @@
         "symfony/dependency-injection": "^6.1|^7.0|^8.0"
     },
     "require-dev": {
-        "phpunit/phpunit": "^10.5|^11.0|^12.0",
+        "phpunit/phpunit": "^10.5|^11.0|^12.0|^13.0",
         "symfony/phpunit-bridge": "^6.1|^7.0|^8.0",
         "symfony/var-dumper": "^6.1|^7.0|^8.0",
         "phpstan/phpstan": "^2.1",
-        "laravel/pint": "~1.20.0",
         "rector/rector": "^2.0",
-        "roave/security-advisories": "dev-latest",
-        "k2gl/phpunit-fluent-assertions": "^12"
+        "k2gl/phpunit-fluent-assertions": "^12|^13"
     },
     "autoload": {
         "psr-4": {
