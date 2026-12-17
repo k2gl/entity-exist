@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.2
+
+- Set violation message parameters through `setParameters()` for Symfony 8.2
+  compatibility in all three validators.
+
 ## 1.15.0
 
 - Add `AssertCompositeEntityExist` — a class-level constraint that checks whether
