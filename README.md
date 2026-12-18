@@ -142,6 +142,10 @@ foreach ($validator->validate($dto) as $violation) {
 `ViolationCode` constants are plain strings that reference the constraint
 constants — no duplication, no separate source of truth.
 
+## Further reading
+
+- [Validating entity references and uniqueness](docs/validation-and-persistence.md)
+
 ## Pull requests are always welcome
 [Collaborate with pull requests](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request)
 
